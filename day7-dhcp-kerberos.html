@@ -1,0 +1,2301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 7 — DHCP & Kerberos | Enterprise Networking & Authentication</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Space+Grotesk:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0b0f14;
+            --bg-secondary: #111827;
+            --bg-tertiary: #1a202c;
+            --card-bg: rgba(255, 255, 255, 0.04);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --border-light: rgba(255, 255, 255, 0.12);
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --accent-primary: #10b981;
+            --accent-secondary: #06b6d4;
+            --accent-tertiary: #8b5cf6;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --error: #ef4444;
+        }
+
+        body {
+            font-family: 'Inter', 'Manrope', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* Scrollbar Styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(16, 185, 129, 0.3);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(16, 185, 129, 0.5);
+        }
+
+        /* Layout Container */
+        .container {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* Sidebar Navigation */
+        .sidebar {
+            position: sticky;
+            top: 0;
+            width: 280px;
+            height: 100vh;
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border-color);
+            overflow-y: auto;
+            padding: 24px 0;
+            z-index: 1000;
+        }
+
+        .sidebar-header {
+            padding: 0 24px;
+            margin-bottom: 32px;
+        }
+
+        .day-badge {
+            display: inline-block;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            color: var(--accent-secondary);
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .sidebar-title {
+            font-family: 'Space Grotesk', 'Sora', sans-serif;
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--text-primary);
+            line-height: 1.3;
+        }
+
+        .sidebar-nav {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .nav-section {
+            padding: 0 12px;
+            margin-bottom: 8px;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 16px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+            border-left: 3px solid transparent;
+        }
+
+        .nav-item:hover {
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--text-primary);
+            border-left-color: var(--accent-primary);
+        }
+
+        .nav-item.active {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--accent-primary);
+            border-left-color: var(--accent-primary);
+            font-weight: 600;
+        }
+
+        .nav-item-number {
+            display: inline-block;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: rgba(16, 185, 129, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--accent-primary);
+            margin-right: 8px;
+            flex-shrink: 0;
+        }
+
+        .nav-item.active .nav-item-number {
+            background: var(--accent-primary);
+            color: var(--bg-primary);
+        }
+
+        .progress-bar {
+            margin-top: 32px;
+            padding: 0 24px;
+        }
+
+        .progress-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 4px;
+            background: var(--bg-tertiary);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            overflow-y: auto;
+            background: var(--bg-primary);
+        }
+
+        /* Hero Section */
+        .hero-section {
+            padding: 60px 48px;
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.05) 0%, rgba(6, 182, 212, 0.05) 100%);
+            border-bottom: 1px solid var(--border-color);
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 48px;
+            align-items: center;
+            min-height: 600px;
+        }
+
+        .hero-left {
+            animation: fadeInUp 0.8s ease 0.1s both;
+        }
+
+        .hero-day-badge {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: var(--accent-secondary);
+            text-transform: uppercase;
+            margin-bottom: 16px;
+        }
+
+        .hero-title {
+            font-family: 'Space Grotesk', 'Sora', sans-serif;
+            font-size: 48px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            line-height: 1.2;
+            color: var(--text-primary);
+        }
+
+        .hero-subtitle {
+            font-size: 18px;
+            color: var(--text-secondary);
+            margin-bottom: 32px;
+            line-height: 1.6;
+        }
+
+        .hero-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 32px;
+            padding-top: 32px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 14px;
+        }
+
+        .meta-label {
+            color: var(--text-muted);
+        }
+
+        .meta-value {
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        /* Hero Right - Animation */
+        .hero-right {
+            perspective: 1000px;
+            animation: fadeInRight 0.8s ease 0.2s both;
+        }
+
+        .enterprise-diagram {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            min-height: 400px;
+        }
+
+        .diagram-svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Sections */
+        .content-section {
+            padding: 60px 48px;
+            border-bottom: 1px solid var(--border-color);
+            animation: fadeInUp 0.8s ease forwards;
+            opacity: 0;
+        }
+
+        .section-number {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: var(--accent-primary);
+            text-transform: uppercase;
+            margin-bottom: 12px;
+        }
+
+        .section-title {
+            font-family: 'Space Grotesk', 'Sora', sans-serif;
+            font-size: 36px;
+            font-weight: 700;
+            margin-bottom: 24px;
+            color: var(--text-primary);
+        }
+
+        .section-subtitle {
+            font-size: 16px;
+            color: var(--text-secondary);
+            margin-bottom: 32px;
+            line-height: 1.7;
+        }
+
+        /* Learning Outcome Cards */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 24px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(6, 182, 212, 0.1));
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .card:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: var(--accent-primary);
+            transform: translateY(-4px);
+            box-shadow: 0 20px 25px -5px rgba(16, 185, 129, 0.1);
+        }
+
+        .card:hover::before {
+            opacity: 1;
+        }
+
+        .card-content {
+            position: relative;
+            z-index: 1;
+        }
+
+        .card-icon {
+            font-size: 28px;
+            margin-bottom: 12px;
+        }
+
+        .card-title {
+            font-family: 'Sora', sans-serif;
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+
+        .card-description {
+            font-size: 13px;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        /* Two Column Layout */
+        .two-column {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 48px;
+            align-items: center;
+            margin-bottom: 48px;
+        }
+
+        .column-text h3 {
+            font-family: 'Sora', sans-serif;
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            color: var(--text-primary);
+        }
+
+        .column-text p {
+            font-size: 15px;
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+            line-height: 1.8;
+        }
+
+        .column-visual {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 32px;
+            min-height: 320px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .column-visual::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.1), transparent);
+            animation: pulse-glow 3s ease-in-out infinite;
+            z-index: 0;
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% {
+                opacity: 0.5;
+            }
+            50% {
+                opacity: 1;
+            }
+        }
+
+        .visual-content {
+            position: relative;
+            z-index: 1;
+            text-align: center;
+        }
+
+        /* Flow Diagram */
+        .flow-diagram {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            font-family: 'Sora', sans-serif;
+        }
+
+        .flow-stage {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(6, 182, 212, 0.1));
+            border: 1px solid var(--border-color);
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            color: var(--text-primary);
+            min-width: 180px;
+            text-align: center;
+            animation: slideIn 0.6s ease forwards;
+            opacity: 0;
+        }
+
+        .flow-stage:nth-child(1) { animation-delay: 0s; }
+        .flow-stage:nth-child(2) { animation-delay: 0.1s; }
+        .flow-stage:nth-child(3) { animation-delay: 0.2s; }
+        .flow-stage:nth-child(4) { animation-delay: 0.3s; }
+        .flow-stage:nth-child(5) { animation-delay: 0.4s; }
+        .flow-stage:nth-child(6) { animation-delay: 0.5s; }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .flow-arrow {
+            color: var(--accent-primary);
+            font-size: 18px;
+            animation: bounce 1.5s ease-in-out infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(4px);
+            }
+        }
+
+        /* DORA Process */
+        .dora-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin: 32px 0;
+        }
+
+        .dora-stage {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(6, 182, 212, 0.08));
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            padding: 28px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .dora-stage::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 0;
+        }
+
+        .dora-stage:hover {
+            border-color: var(--accent-primary);
+            transform: translateY(-8px);
+            box-shadow: 0 25px 50px -12px rgba(16, 185, 129, 0.15);
+        }
+
+        .dora-stage:hover::before {
+            opacity: 0.05;
+        }
+
+        .dora-content {
+            position: relative;
+            z-index: 1;
+        }
+
+        .dora-number {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--accent-primary);
+            font-weight: 700;
+            font-size: 18px;
+            margin-bottom: 12px;
+        }
+
+        .dora-title {
+            font-family: 'Sora', sans-serif;
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 12px;
+        }
+
+        .dora-description {
+            font-size: 13px;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        /* Real World Examples */
+        .examples-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 20px;
+            margin: 32px 0;
+        }
+
+        .example-box {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 24px;
+            transition: all 0.3s ease;
+        }
+
+        .example-box:hover {
+            border-color: var(--accent-secondary);
+            background: rgba(6, 182, 212, 0.05);
+        }
+
+        .example-icon {
+            font-size: 32px;
+            margin-bottom: 12px;
+        }
+
+        .example-title {
+            font-family: 'Sora', sans-serif;
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+
+        .example-text {
+            font-size: 13px;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        /* Terminal Component */
+        .terminal {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            margin: 24px 0;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            color: var(--accent-primary);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .terminal::before {
+            content: '● ● ●';
+            position: absolute;
+            top: 12px;
+            left: 16px;
+            font-size: 10px;
+            letter-spacing: 4px;
+            color: var(--text-muted);
+        }
+
+        .terminal-content {
+            margin-top: 12px;
+            padding-left: 0;
+            position: relative;
+            z-index: 1;
+        }
+
+        .terminal-line {
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+        }
+
+        .terminal-prompt {
+            color: var(--accent-primary);
+            margin-right: 8px;
+            font-weight: 700;
+        }
+
+        .terminal-input {
+            color: var(--text-primary);
+        }
+
+        .terminal-output {
+            color: var(--text-secondary);
+            margin-top: 4px;
+            margin-left: 20px;
+            font-size: 12px;
+        }
+
+        /* Interactive Quiz */
+        .quiz-container {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 32px;
+            margin: 32px 0;
+        }
+
+        .quiz-question {
+            font-family: 'Sora', sans-serif;
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 24px;
+        }
+
+        .quiz-options {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .quiz-option {
+            padding: 14px 18px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .quiz-option:hover {
+            background: rgba(16, 185, 129, 0.1);
+            border-color: var(--accent-primary);
+            color: var(--text-primary);
+        }
+
+        .quiz-answer {
+            margin-top: 20px;
+            padding: 16px;
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            border-radius: 8px;
+            color: var(--accent-primary);
+            font-size: 14px;
+            display: none;
+            line-height: 1.6;
+        }
+
+        .quiz-answer.show {
+            display: block;
+            animation: slideDown 0.3s ease;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Accordion */
+        .accordion-item {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            margin-bottom: 16px;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .accordion-item:hover {
+            border-color: var(--accent-primary);
+            background: rgba(16, 185, 129, 0.05);
+        }
+
+        .accordion-header {
+            padding: 20px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 600;
+            color: var(--text-primary);
+            transition: all 0.3s ease;
+        }
+
+        .accordion-header:hover {
+            color: var(--accent-primary);
+        }
+
+        .accordion-icon {
+            color: var(--accent-primary);
+            transition: transform 0.3s ease;
+            font-size: 18px;
+        }
+
+        .accordion-item.active .accordion-icon {
+            transform: rotate(180deg);
+        }
+
+        .accordion-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+
+        .accordion-item.active .accordion-content {
+            max-height: 2000px;
+        }
+
+        .accordion-body {
+            padding: 0 20px 20px 20px;
+            color: var(--text-secondary);
+            font-size: 14px;
+            line-height: 1.7;
+        }
+
+        /* Troubleshooting Cards */
+        .troubleshooting-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin: 32px 0;
+        }
+
+        .troubleshooting-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 24px;
+            transition: all 0.3s ease;
+        }
+
+        .troubleshooting-card:hover {
+            border-color: var(--accent-secondary);
+            background: rgba(6, 182, 212, 0.05);
+        }
+
+        .troubleshooting-icon {
+            font-size: 24px;
+            margin-bottom: 12px;
+            color: var(--accent-secondary);
+        }
+
+        .troubleshooting-title {
+            font-family: 'Sora', sans-serif;
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 12px;
+        }
+
+        .troubleshooting-content {
+            font-size: 13px;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        /* Lab Timeline */
+        .lab-timeline {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            margin: 32px 0;
+        }
+
+        .lab-step {
+            display: grid;
+            grid-template-columns: 60px 1fr;
+            gap: 20px;
+            align-items: flex-start;
+        }
+
+        .lab-step-number {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+            color: var(--bg-primary);
+            font-weight: 700;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+
+        .lab-step-content {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+
+        .lab-step-content:hover {
+            border-color: var(--accent-primary);
+            background: rgba(16, 185, 129, 0.05);
+        }
+
+        .lab-step-title {
+            font-family: 'Sora', sans-serif;
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+
+        .lab-step-description {
+            font-size: 13px;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        /* Assessment Grid */
+        .assessment-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+            margin: 32px 0;
+        }
+
+        .assessment-item {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 24px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .assessment-item:hover {
+            border-color: var(--accent-primary);
+            transform: translateY(-4px);
+        }
+
+        .assessment-question {
+            font-family: 'Sora', sans-serif;
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 12px;
+        }
+
+        .reveal-answer-btn {
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            color: var(--accent-primary);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .reveal-answer-btn:hover {
+            background: rgba(16, 185, 129, 0.2);
+            border-color: var(--accent-primary);
+        }
+
+        .assessment-answer {
+            margin-top: 12px;
+            padding: 12px;
+            background: rgba(16, 185, 129, 0.08);
+            border-left: 3px solid var(--accent-primary);
+            border-radius: 4px;
+            font-size: 13px;
+            color: var(--text-secondary);
+            line-height: 1.5;
+            display: none;
+        }
+
+        .assessment-answer.show {
+            display: block;
+        }
+
+        /* Recap Section */
+        .recap-box {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(6, 182, 212, 0.1));
+            border: 2px solid var(--accent-primary);
+            border-radius: 12px;
+            padding: 40px;
+            margin: 32px 0;
+            text-align: center;
+        }
+
+        .recap-title {
+            font-family: 'Space Grotesk', 'Sora', sans-serif;
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 24px;
+        }
+
+        .recap-flow {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 24px;
+            flex-wrap: wrap;
+            margin: 32px 0;
+        }
+
+        .recap-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .recap-label {
+            font-weight: 700;
+            color: var(--text-primary);
+            min-width: 140px;
+        }
+
+        .recap-description {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        /* Animations */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeInRight {
+            from {
+                opacity: 0;
+                transform: translateX(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .content-section:nth-child(2) { animation-delay: 0.1s; }
+        .content-section:nth-child(3) { animation-delay: 0.2s; }
+        .content-section:nth-child(4) { animation-delay: 0.3s; }
+        .content-section:nth-child(5) { animation-delay: 0.4s; }
+        .content-section:nth-child(6) { animation-delay: 0.5s; }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .sidebar {
+                width: 240px;
+            }
+
+            .hero-section {
+                grid-template-columns: 1fr;
+                gap: 32px;
+                min-height: auto;
+                padding: 40px 32px;
+            }
+
+            .two-column {
+                grid-template-columns: 1fr;
+                gap: 32px;
+            }
+
+            .content-section {
+                padding: 40px 32px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                width: 100%;
+                height: auto;
+                border-right: none;
+                border-top: 1px solid var(--border-color);
+                max-height: 200px;
+                overflow-y: auto;
+                padding: 12px;
+                z-index: 1000;
+                display: none;
+            }
+
+            .sidebar.open {
+                display: block;
+            }
+
+            .main-content {
+                padding-bottom: 200px;
+            }
+
+            .hero-section {
+                padding: 32px 16px;
+            }
+
+            .hero-title {
+                font-size: 32px;
+            }
+
+            .section-title {
+                font-size: 24px;
+            }
+
+            .content-section {
+                padding: 32px 16px;
+            }
+
+            .dora-container {
+                grid-template-columns: 1fr;
+            }
+
+            .cards-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Wireshark Simulation */
+        .wireshark-interface {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            overflow: hidden;
+            margin: 24px 0;
+        }
+
+        .wireshark-header {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+            padding: 12px 16px;
+            display: flex;
+            gap: 12px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .wireshark-list {
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+        }
+
+        .packet-row {
+            padding: 8px 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.02);
+            display: grid;
+            grid-template-columns: 40px 80px 80px 100px 1fr;
+            gap: 12px;
+            color: var(--text-muted);
+            transition: background 0.2s ease;
+            cursor: pointer;
+        }
+
+        .packet-row:hover {
+            background: rgba(16, 185, 129, 0.1);
+        }
+
+        .packet-number {
+            color: var(--accent-primary);
+            font-weight: 700;
+        }
+
+        .packet-dhcp {
+            color: var(--accent-secondary);
+        }
+
+        .packet-kerberos {
+            color: var(--accent-tertiary);
+        }
+
+        /* Filters */
+        .filter-bar {
+            display: flex;
+            gap: 12px;
+            margin: 24px 0;
+            flex-wrap: wrap;
+        }
+
+        .filter-tag {
+            background: rgba(16, 185, 129, 0.15);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            color: var(--accent-primary);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: 'Courier New', monospace;
+        }
+
+        .filter-tag:hover {
+            background: rgba(16, 185, 129, 0.25);
+            border-color: var(--accent-primary);
+        }
+
+        .filter-tag.active {
+            background: var(--accent-primary);
+            color: var(--bg-primary);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Sidebar Navigation -->
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="day-badge">Day 7</div>
+                <div class="sidebar-title">DHCP & Kerberos</div>
+            </div>
+
+            <div class="sidebar-nav">
+                <div class="nav-section">
+                    <a href="#intro" class="nav-item active" data-section="intro">
+                        <span class="nav-item-number">01</span>
+                        Introduction
+                    </a>
+                </div>
+                <div class="nav-section">
+                    <a href="#dhcp" class="nav-item" data-section="dhcp">
+                        <span class="nav-item-number">02</span>
+                        DHCP Fundamentals
+                    </a>
+                </div>
+                <div class="nav-section">
+                    <a href="#dora" class="nav-item" data-section="dora">
+                        <span class="nav-item-number">03</span>
+                        DORA Process
+                    </a>
+                </div>
+                <div class="nav-section">
+                    <a href="#kerberos" class="nav-item" data-section="kerberos">
+                        <span class="nav-item-number">04</span>
+                        Kerberos Foundations
+                    </a>
+                </div>
+                <div class="nav-section">
+                    <a href="#tickets" class="nav-item" data-section="tickets">
+                        <span class="nav-item-number">05</span>
+                        Ticket Authentication
+                    </a>
+                </div>
+                <div class="nav-section">
+                    <a href="#wireshark" class="nav-item" data-section="wireshark">
+                        <span class="nav-item-number">06</span>
+                        Wireshark Introduction
+                    </a>
+                </div>
+                <div class="nav-section">
+                    <a href="#packets" class="nav-item" data-section="packets">
+                        <span class="nav-item-number">07</span>
+                        Packet Analysis
+                    </a>
+                </div>
+                <div class="nav-section">
+                    <a href="#lab" class="nav-item" data-section="lab">
+                        <span class="nav-item-number">08</span>
+                        Enterprise Lab
+                    </a>
+                </div>
+                <div class="nav-section">
+                    <a href="#assessment" class="nav-item" data-section="assessment">
+                        <span class="nav-item-number">09</span>
+                        Assessment
+                    </a>
+                </div>
+                <div class="nav-section">
+                    <a href="#troubleshooting" class="nav-item" data-section="troubleshooting">
+                        <span class="nav-item-number">10</span>
+                        Troubleshooting
+                    </a>
+                </div>
+                <div class="nav-section">
+                    <a href="#recap" class="nav-item" data-section="recap">
+                        <span class="nav-item-number">11</span>
+                        Recap
+                    </a>
+                </div>
+            </div>
+
+            <div class="progress-bar">
+                <div class="progress-label">Course Progress</div>
+                <div class="progress-track">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content" id="mainContent">
+            <!-- Hero Section -->
+            <section class="hero-section" id="intro">
+                <div class="hero-left">
+                    <div class="hero-day-badge">DAY 7</div>
+                    <h1 class="hero-title">DHCP & Kerberos</h1>
+                    <p class="hero-subtitle">Enterprise Networking & Authentication Foundations</p>
+                    
+                    <div class="hero-meta">
+                        <div class="meta-item">
+                            <span class="meta-label">Duration:</span>
+                            <span class="meta-value">120 minutes</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">Difficulty:</span>
+                            <span class="meta-value">Intermediate</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">Focus:</span>
+                            <span class="meta-value">Networking & Authentication</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">Tools:</span>
+                            <span class="meta-value">Wireshark, Terminal, Network Analysis</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="hero-right">
+                    <div class="enterprise-diagram">
+                        <svg viewBox="0 0 400 400" class="diagram-svg" xmlns="http://www.w3.org/2000/svg">
+                            <!-- Enterprise Communication Animation -->
+                            <defs>
+                                <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" style="stop-color:#10b981;stop-opacity:0.8" />
+                                    <stop offset="100%" style="stop-color:#06b6d4;stop-opacity:0.8" />
+                                </linearGradient>
+                            </defs>
+
+                            <!-- Client Device -->
+                            <rect x="120" y="20" width="160" height="80" rx="8" fill="rgba(16, 185, 129, 0.2)" stroke="url(#grad1)" stroke-width="2"/>
+                            <text x="200" y="65" font-family="Sora" font-size="14" font-weight="700" text-anchor="middle" fill="#f8fafc">Client Device</text>
+
+                            <!-- Arrow 1 -->
+                            <g>
+                                <line x1="200" y1="100" x2="200" y2="130" stroke="url(#grad1)" stroke-width="2" marker-end="url(#arrowhead)"/>
+                                <circle cx="200" cy="115" r="3" fill="#10b981">
+                                    <animate attributeName="cy" values="100;130" dur="2s" repeatCount="indefinite" />
+                                </circle>
+                            </g>
+
+                            <!-- DHCP Server -->
+                            <rect x="120" y="140" width="160" height="80" rx="8" fill="rgba(6, 182, 212, 0.2)" stroke="url(#grad1)" stroke-width="2"/>
+                            <text x="200" y="185" font-family="Sora" font-size="14" font-weight="700" text-anchor="middle" fill="#f8fafc">DHCP Server</text>
+
+                            <!-- Arrow 2 -->
+                            <g>
+                                <line x1="200" y1="220" x2="200" y2="250" stroke="url(#grad1)" stroke-width="2"/>
+                                <circle cx="200" cy="235" r="3" fill="#06b6d4">
+                                    <animate attributeName="cy" values="220;250" dur="2s" repeatCount="indefinite" />
+                                </circle>
+                            </g>
+
+                            <!-- IP Assignment -->
+                            <rect x="100" y="260" width="200" height="70" rx="8" fill="rgba(139, 92, 246, 0.2)" stroke="url(#grad1)" stroke-width="2"/>
+                            <text x="200" y="290" font-family="Sora" font-size="13" font-weight="700" text-anchor="middle" fill="#f8fafc">IP Assignment</text>
+                            <text x="200" y="310" font-family="Courier New" font-size="11" text-anchor="middle" fill="#06b6d4">192.168.1.100</text>
+
+                            <!-- Arrow head definition -->
+                            <defs>
+                                <marker id="arrowhead" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                                    <polygon points="0 0, 10 3, 0 6" fill="#10b981" />
+                                </marker>
+                            </defs>
+                        </svg>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Learning Outcomes -->
+            <section class="content-section">
+                <div class="section-number">Introduction</div>
+                <h2 class="section-title">What You'll Learn Today</h2>
+                
+                <div class="cards-grid">
+                    <div class="card">
+                        <div class="card-content">
+                            <div class="card-icon">🔄</div>
+                            <h3 class="card-title">DHCP Fundamentals</h3>
+                            <p class="card-description">Understand automatic network configuration and IP assignment in enterprise environments.</p>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-content">
+                            <div class="card-icon">📡</div>
+                            <h3 class="card-title">DORA Process</h3>
+                            <p class="card-description">Master the four-stage DHCP protocol: Discover, Offer, Request, Acknowledge.</p>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-content">
+                            <div class="card-icon">🔐</div>
+                            <h3 class="card-title">Kerberos Authentication</h3>
+                            <p class="card-description">Learn ticket-based enterprise authentication and secure domain login systems.</p>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-content">
+                            <div class="card-icon">🔍</div>
+                            <h3 class="card-title">Wireshark Analysis</h3>
+                            <p class="card-description">Capture and analyze real network traffic to understand protocol communication.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- DHCP Fundamentals -->
+            <section class="content-section" id="dhcp">
+                <div class="section-number">Module 02</div>
+                <h2 class="section-title">DHCP Fundamentals</h2>
+                <p class="section-subtitle">How devices automatically receive network configuration in enterprise environments.</p>
+
+                <div class="two-column">
+                    <div class="column-text">
+                        <h3>The Networking Problem</h3>
+                        <p>Imagine manually configuring IP addresses for thousands of employee laptops, printers, phones, and servers inside a company. This would be impractical and prone to errors.</p>
+                        <p><strong>The Solution: DHCP</strong> automatically assigns network configuration to devices.</p>
+                        <p>DHCP stands for <strong>Dynamic Host Configuration Protocol</strong>. When employees connect devices to enterprise networks, DHCP automatically provides:</p>
+                        <ul style="margin-left: 20px; margin-top: 12px;">
+                            <li>IP address</li>
+                            <li>Subnet mask</li>
+                            <li>Gateway address</li>
+                            <li>DNS information</li>
+                        </ul>
+                    </div>
+
+                    <div class="column-visual">
+                        <div class="visual-content">
+                            <div class="flow-diagram">
+                                <div class="flow-stage">Client Device</div>
+                                <div class="flow-arrow">↓</div>
+                                <div class="flow-stage">DHCP Server</div>
+                                <div class="flow-arrow">↓</div>
+                                <div class="flow-stage">Configuration Assigned</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <h3 style="font-family: 'Sora', sans-serif; font-size: 20px; margin: 32px 0 16px 0; color: var(--text-primary);">Real-World Examples</h3>
+                <div class="examples-container">
+                    <div class="example-box">
+                        <div class="example-icon">🏢</div>
+                        <h4 class="example-title">Office Wi-Fi</h4>
+                        <p class="example-text">When employees connect laptops to corporate networks, DHCP assigns IP addresses instantly.</p>
+                    </div>
+
+                    <div class="example-box">
+                        <div class="example-icon">✈️</div>
+                        <h4 class="example-title">Airport Wi-Fi</h4>
+                        <p class="example-text">Travelers connect and receive IP addresses automatically without configuration.</p>
+                    </div>
+
+                    <div class="example-box">
+                        <div class="example-icon">🎓</div>
+                        <h4 class="example-title">University Network</h4>
+                        <p class="example-text">Students' devices get network access immediately upon connection.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- DORA Process -->
+            <section class="content-section" id="dora">
+                <div class="section-number">Module 03</div>
+                <h2 class="section-title">The DORA Process</h2>
+                <p class="section-subtitle">Master the four-stage DHCP protocol communication that powers automatic IP assignment.</p>
+
+                <div class="dora-container">
+                    <div class="dora-stage">
+                        <div class="dora-content">
+                            <div class="dora-number">1</div>
+                            <h3 class="dora-title">DISCOVER</h3>
+                            <p class="dora-description">Client broadcasts: "Is there any DHCP server available?"</p>
+                        </div>
+                    </div>
+
+                    <div class="dora-stage">
+                        <div class="dora-content">
+                            <div class="dora-number">2</div>
+                            <h3 class="dora-title">OFFER</h3>
+                            <p class="dora-description">Server offers: "I can offer you this IP address."</p>
+                        </div>
+                    </div>
+
+                    <div class="dora-stage">
+                        <div class="dora-content">
+                            <div class="dora-number">3</div>
+                            <h3 class="dora-title">REQUEST</h3>
+                            <p class="dora-description">Client requests: "I would like to use this address."</p>
+                        </div>
+                    </div>
+
+                    <div class="dora-stage">
+                        <div class="dora-content">
+                            <div class="dora-number">4</div>
+                            <h3 class="dora-title">ACKNOWLEDGE</h3>
+                            <p class="dora-description">Server confirms: "Approved. You may use this IP."</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 10px; padding: 24px; margin: 32px 0;">
+                    <h4 style="color: var(--text-primary); margin-bottom: 12px; font-weight: 700;">💡 Key Insight</h4>
+                    <p style="color: var(--text-secondary); font-size: 14px; line-height: 1.7;">Every time employees connect devices to enterprise networks, this DORA process happens automatically within seconds. Users never see it, but enterprise networking depends entirely on this protocol exchange.</p>
+                </div>
+
+                <h3 style="font-family: 'Sora', sans-serif; font-size: 20px; margin: 32px 0 16px 0; color: var(--text-primary);">DORA Packet Communication</h3>
+                
+                <div class="terminal">
+                    <div class="terminal-content">
+                        <div class="terminal-line">
+                            <span class="terminal-input">DHCP DISCOVER:</span>
+                        </div>
+                        <div class="terminal-output">Source: 0.0.0.0 | Destination: 255.255.255.255</div>
+                        <div class="terminal-output">Message: "Is there any DHCP server available?"</div>
+                        <div style="margin-top: 12px;"></div>
+
+                        <div class="terminal-line">
+                            <span class="terminal-input">DHCP OFFER:</span>
+                        </div>
+                        <div class="terminal-output">Source: 192.168.1.1 | Destination: 255.255.255.255</div>
+                        <div class="terminal-output">Message: "I can offer you IP 192.168.1.100"</div>
+                        <div style="margin-top: 12px;"></div>
+
+                        <div class="terminal-line">
+                            <span class="terminal-input">DHCP REQUEST:</span>
+                        </div>
+                        <div class="terminal-output">Source: 0.0.0.0 | Destination: 255.255.255.255</div>
+                        <div class="terminal-output">Message: "I would like to use 192.168.1.100"</div>
+                        <div style="margin-top: 12px;"></div>
+
+                        <div class="terminal-line">
+                            <span class="terminal-input">DHCP ACKNOWLEDGE:</span>
+                        </div>
+                        <div class="terminal-output">Source: 192.168.1.1 | Destination: 192.168.1.100</div>
+                        <div class="terminal-output">Message: "Approved. Configuration assigned."</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Kerberos Foundations -->
+            <section class="content-section" id="kerberos">
+                <div class="section-number">Module 04</div>
+                <h2 class="section-title">Kerberos Foundations</h2>
+                <p class="section-subtitle">Understanding ticket-based enterprise authentication systems.</p>
+
+                <div class="two-column">
+                    <div class="column-visual">
+                        <div class="visual-content">
+                            <div class="flow-diagram">
+                                <div class="flow-stage">User Login</div>
+                                <div class="flow-arrow">↓</div>
+                                <div class="flow-stage">Authentication Server</div>
+                                <div class="flow-arrow">↓</div>
+                                <div class="flow-stage">TGT Issued</div>
+                                <div class="flow-arrow">↓</div>
+                                <div class="flow-stage">Access Granted</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="column-text">
+                        <h3>Ticket-Based Authentication</h3>
+                        <p>Kerberos is a ticket-based enterprise authentication system. Instead of repeatedly sending passwords across the network, Kerberos uses temporary trusted <strong>tickets</strong> for secure access.</p>
+
+                        <h4 style="margin-top: 20px; margin-bottom: 12px; color: var(--text-primary); font-weight: 700;">Real-World Analogy</h4>
+                        <p>Imagine entering a secure office building:</p>
+                        <ol style="margin-left: 20px; margin-top: 12px;">
+                            <li>Security verifies your identity</li>
+                            <li>You receive an access pass</li>
+                            <li>The pass grants entry to approved rooms</li>
+                        </ol>
+
+                        <p style="margin-top: 16px;">Kerberos works similarly:</p>
+                        <ol style="margin-left: 20px; margin-top: 12px;">
+                            <li>User proves identity to authentication server</li>
+                            <li>Server issues a TGT (Ticket Granting Ticket)</li>
+                            <li>TGT allows access to enterprise services</li>
+                        </ol>
+                    </div>
+                </div>
+
+                <div style="background: rgba(139, 92, 246, 0.08); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 10px; padding: 24px; margin: 32px 0;">
+                    <h4 style="color: var(--text-primary); margin-bottom: 12px; font-weight: 700;">🔐 Enterprise Security Benefit</h4>
+                    <p style="color: var(--text-secondary); font-size: 14px; line-height: 1.7;">Kerberos helps enterprises manage authentication securely at scale. Instead of repeatedly transmitting passwords, users authenticate once and use trusted tickets for service access. This dramatically reduces password exposure in enterprise networks.</p>
+                </div>
+            </section>
+
+            <!-- Ticket Authentication Flow -->
+            <section class="content-section" id="tickets">
+                <div class="section-number">Module 05</div>
+                <h2 class="section-title">Ticket Authentication Flow</h2>
+                <p class="section-subtitle">The complete journey of a Kerberos authentication request in enterprise systems.</p>
+
+                <div class="two-column">
+                    <div class="column-text">
+                        <h3>Step-by-Step Authentication</h3>
+
+                        <div style="margin: 24px 0;">
+                            <h4 style="color: var(--accent-primary); font-weight: 700; margin-bottom: 8px;">1. User Login</h4>
+                            <p style="color: var(--text-secondary); font-size: 14px;">User enters credentials and attempts to access the system.</p>
+                        </div>
+
+                        <div style="margin: 24px 0;">
+                            <h4 style="color: var(--accent-secondary); font-weight: 700; margin-bottom: 8px;">2. Authentication Server</h4>
+                            <p style="color: var(--text-secondary); font-size: 14px;">System verifies identity against the authentication database.</p>
+                        </div>
+
+                        <div style="margin: 24px 0;">
+                            <h4 style="color: var(--accent-tertiary); font-weight: 700; margin-bottom: 8px;">3. TGT Issued</h4>
+                            <p style="color: var(--text-secondary); font-size: 14px;">A Ticket Granting Ticket is issued, allowing access to other services.</p>
+                        </div>
+
+                        <div style="margin: 24px 0;">
+                            <h4 style="color: var(--accent-primary); font-weight: 700; margin-bottom: 8px;">4. Service Ticket Request</h4>
+                            <p style="color: var(--text-secondary); font-size: 14px;">User requests access to a specific enterprise service using the TGT.</p>
+                        </div>
+
+                        <div style="margin: 24px 0;">
+                            <h4 style="color: var(--accent-secondary); font-weight: 700; margin-bottom: 8px;">5. Access Granted</h4>
+                            <p style="color: var(--text-secondary); font-size: 14px;">Service Ticket allows secure access to requested resources.</p>
+                        </div>
+                    </div>
+
+                    <div class="column-visual">
+                        <div class="visual-content">
+                            <div class="flow-diagram">
+                                <div class="flow-stage">User</div>
+                                <div class="flow-arrow">↓</div>
+                                <div class="flow-stage">Auth Server</div>
+                                <div class="flow-arrow">↓</div>
+                                <div class="flow-stage">TGT Issued</div>
+                                <div class="flow-arrow">↓</div>
+                                <div class="flow-stage">TGS Request</div>
+                                <div class="flow-arrow">↓</div>
+                                <div class="flow-stage">Service Ticket</div>
+                                <div class="flow-arrow">↓</div>
+                                <div class="flow-stage">Access Granted</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <h3 style="font-family: 'Sora', sans-serif; font-size: 20px; margin: 32px 0 16px 0; color: var(--text-primary);">Enterprise Services Accessed</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 24px;">Once authenticated, employees can securely access multiple enterprise resources using the same TGT:</p>
+                
+                <div class="examples-container">
+                    <div class="example-box">
+                        <div class="example-icon">📧</div>
+                        <h4 class="example-title">Email Services</h4>
+                        <p class="example-text">Secure access to corporate email systems using tickets.</p>
+                    </div>
+
+                    <div class="example-box">
+                        <div class="example-icon">📁</div>
+                        <h4 class="example-title">File Servers</h4>
+                        <p class="example-text">Access shared network drives and file storage securely.</p>
+                    </div>
+
+                    <div class="example-box">
+                        <div class="example-icon">🖨️</div>
+                        <h4 class="example-title">Print Services</h4>
+                        <p class="example-text">Authenticate to network printers without re-entering passwords.</p>
+                    </div>
+
+                    <div class="example-box">
+                        <div class="example-icon">🌐</div>
+                        <h4 class="example-title">Internal Portals</h4>
+                        <p class="example-text">Access internal applications and web services securely.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Wireshark Introduction -->
+            <section class="content-section" id="wireshark">
+                <div class="section-number">Module 06</div>
+                <h2 class="section-title">Wireshark Introduction</h2>
+                <p class="section-subtitle">Understanding network analysis tools and packet inspection techniques.</p>
+
+                <div class="two-column">
+                    <div class="column-text">
+                        <h3>What is Wireshark?</h3>
+                        <p><strong>Wireshark is like a microscope for network traffic.</strong> It's a professional packet capture and analysis tool that allows security professionals to inspect real network communication.</p>
+
+                        <h4 style="margin-top: 20px; margin-bottom: 12px; color: var(--text-primary); font-weight: 700;">Why It Matters</h4>
+                        <p>Normally, network communication happens invisibly. Users never see the thousands of packets exchanged during daily operations. Wireshark reveals:</p>
+                        <ul style="margin-left: 20px; margin-top: 12px;">
+                            <li>Protocol details</li>
+                            <li>Authentication traffic</li>
+                            <li>Traffic behavior</li>
+                            <li>Network issues</li>
+                        </ul>
+
+                        <h4 style="margin-top: 20px; margin-bottom: 12px; color: var(--text-primary); font-weight: 700;">Professional Applications</h4>
+                        <p style="font-size: 14px; color: var(--text-secondary);">Security professionals use Wireshark for:</p>
+                        <ul style="margin-left: 20px; margin-top: 12px; font-size: 14px; color: var(--text-secondary);">
+                            <li>Troubleshooting network issues</li>
+                            <li>Analyzing security incidents</li>
+                            <li>Protocol investigation</li>
+                            <li>Traffic pattern analysis</li>
+                        </ul>
+                    </div>
+
+                    <div class="column-visual">
+                        <div class="visual-content">
+                            <h4 style="color: var(--text-primary); margin-bottom: 16px; font-weight: 700;">Common Filters</h4>
+                            <div style="display: flex; flex-direction: column; gap: 12px;">
+                                <div class="filter-tag">dhcp</div>
+                                <div class="filter-tag">kerberos</div>
+                                <div class="filter-tag">dns</div>
+                                <div class="filter-tag">tcp</div>
+                            </div>
+                            <p style="color: var(--text-muted); font-size: 12px; margin-top: 16px;">Filters isolate specific protocol traffic for focused analysis.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <h3 style="font-family: 'Sora', sans-serif; font-size: 20px; margin: 32px 0 16px 0; color: var(--text-primary);">Simulated Wireshark Interface</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 16px;">Below is a simulation of live packet capture in Wireshark:</p>
+
+                <div class="wireshark-interface">
+                    <div class="wireshark-header">
+                        <span>No.</span>
+                        <span>Time</span>
+                        <span>Source</span>
+                        <span>Destination</span>
+                        <span>Protocol</span>
+                    </div>
+                    <div class="wireshark-list">
+                        <div class="packet-row">
+                            <span class="packet-number">1</span>
+                            <span>0.000s</span>
+                            <span>192.168.1.50</span>
+                            <span>255.255.255.255</span>
+                            <span class="packet-dhcp">DHCP</span>
+                        </div>
+                        <div class="packet-row">
+                            <span class="packet-number">2</span>
+                            <span>0.005s</span>
+                            <span>192.168.1.1</span>
+                            <span>192.168.1.50</span>
+                            <span class="packet-dhcp">DHCP</span>
+                        </div>
+                        <div class="packet-row">
+                            <span class="packet-number">3</span>
+                            <span>0.010s</span>
+                            <span>192.168.1.50</span>
+                            <span>192.168.1.1</span>
+                            <span class="packet-dhcp">DHCP</span>
+                        </div>
+                        <div class="packet-row">
+                            <span class="packet-number">4</span>
+                            <span>0.015s</span>
+                            <span>192.168.1.1</span>
+                            <span>192.168.1.50</span>
+                            <span class="packet-dhcp">DHCP</span>
+                        </div>
+                        <div class="packet-row">
+                            <span class="packet-number">5</span>
+                            <span>0.250s</span>
+                            <span>192.168.1.50</span>
+                            <span>192.168.1.2</span>
+                            <span class="packet-kerberos">Kerberos</span>
+                        </div>
+                        <div class="packet-row">
+                            <span class="packet-number">6</span>
+                            <span>0.260s</span>
+                            <span>192.168.1.2</span>
+                            <span>192.168.1.50</span>
+                            <span class="packet-kerberos">Kerberos</span>
+                        </div>
+                        <div class="packet-row">
+                            <span class="packet-number">7</span>
+                            <span>0.270s</span>
+                            <span>192.168.1.50</span>
+                            <span>192.168.1.100</span>
+                            <span class="packet-kerberos">Kerberos</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Packet Analysis -->
+            <section class="content-section" id="packets">
+                <div class="section-number">Module 07</div>
+                <h2 class="section-title">Packet Analysis</h2>
+                <p class="section-subtitle">Understanding protocol details through captured packet inspection.</p>
+
+                <h3 style="font-family: 'Sora', sans-serif; font-size: 20px; margin: 24px 0 16px 0; color: var(--text-primary);">DHCP Packet Breakdown</h3>
+                
+                <div style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 20px; margin-bottom: 24px;">
+                    <div style="display: grid; grid-template-columns: auto 1fr; gap: 16px; font-size: 14px; line-height: 1.8;">
+                        <span style="color: var(--accent-primary); font-weight: 700;">Source IP:</span>
+                        <span style="color: var(--text-secondary);">0.0.0.0 (Client requesting IP)</span>
+
+                        <span style="color: var(--accent-primary); font-weight: 700;">Destination IP:</span>
+                        <span style="color: var(--text-secondary);">255.255.255.255 (Broadcast to network)</span>
+
+                        <span style="color: var(--accent-primary); font-weight: 700;">Protocol:</span>
+                        <span style="color: var(--text-secondary);">DHCP (UDP port 67-68)</span>
+
+                        <span style="color: var(--accent-primary); font-weight: 700;">Packet Type:</span>
+                        <span style="color: var(--text-secondary);">DHCP Discover / Offer / Request / Acknowledge</span>
+
+                        <span style="color: var(--accent-primary); font-weight: 700;">Purpose:</span>
+                        <span style="color: var(--text-secondary);">Automatic network configuration assignment</span>
+                    </div>
+                </div>
+
+                <h3 style="font-family: 'Sora', sans-serif; font-size: 20px; margin: 24px 0 16px 0; color: var(--text-primary);">Kerberos Packet Breakdown</h3>
+                
+                <div style="background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 20px; margin-bottom: 24px;">
+                    <div style="display: grid; grid-template-columns: auto 1fr; gap: 16px; font-size: 14px; line-height: 1.8;">
+                        <span style="color: var(--accent-secondary); font-weight: 700;">Source IP:</span>
+                        <span style="color: var(--text-secondary);">Client System (192.168.1.50)</span>
+
+                        <span style="color: var(--accent-secondary); font-weight: 700;">Destination IP:</span>
+                        <span style="color: var(--text-secondary);">Authentication Server / Domain Controller</span>
+
+                        <span style="color: var(--accent-secondary); font-weight: 700;">Protocol:</span>
+                        <span style="color: var(--text-secondary);">Kerberos (UDP port 88)</span>
+
+                        <span style="color: var(--accent-secondary); font-weight: 700;">Communication Type:</span>
+                        <span style="color: var(--text-secondary);">Authentication Request / TGT Issuance / Service Ticket</span>
+
+                        <span style="color: var(--accent-secondary); font-weight: 700;">Purpose:</span>
+                        <span style="color: var(--text-secondary);">Secure ticket-based enterprise authentication</span>
+                    </div>
+                </div>
+
+                <div style="background: rgba(6, 182, 212, 0.08); border: 1px solid rgba(6, 182, 212, 0.3); border-radius: 10px; padding: 24px; margin: 32px 0;">
+                    <h4 style="color: var(--text-primary); margin-bottom: 12px; font-weight: 700;">📊 Key Insight</h4>
+                    <p style="color: var(--text-secondary); font-size: 14px; line-height: 1.7;">Protocols generate visible network traffic. By analyzing packets, security professionals understand how systems communicate, verify protocol functionality, and detect potential issues or anomalies.</p>
+                </div>
+            </section>
+
+            <!-- Enterprise Lab -->
+            <section class="content-section" id="lab">
+                <div class="section-number">Module 08</div>
+                <h2 class="section-title">Enterprise Lab Walkthrough</h2>
+                <p class="section-subtitle">Complete hands-on analysis of DHCP and Kerberos traffic in professional networks.</p>
+
+                <div class="lab-timeline">
+                    <div class="lab-step">
+                        <div class="lab-step-number">1</div>
+                        <div class="lab-step-content">
+                            <h4 class="lab-step-title">Open Wireshark</h4>
+                            <p class="lab-step-description">Launch Wireshark and observe the main interface. This is where packet capture and analysis happens.</p>
+                        </div>
+                    </div>
+
+                    <div class="lab-step">
+                        <div class="lab-step-number">2</div>
+                        <div class="lab-step-content">
+                            <h4 class="lab-step-title">Select Network Interface</h4>
+                            <p class="lab-step-description">Choose the active network adapter. Wireshark can only capture traffic from the selected interface. Verify the interface is active and connected.</p>
+                        </div>
+                    </div>
+
+                    <div class="lab-step">
+                        <div class="lab-step-number">3</div>
+                        <div class="lab-step-content">
+                            <h4 class="lab-step-title">Start Packet Capture</h4>
+                            <p class="lab-step-description">Begin capturing live traffic. You'll immediately see packets flowing from your system and other network devices.</p>
+                        </div>
+                    </div>
+
+                    <div class="lab-step">
+                        <div class="lab-step-number">4</div>
+                        <div class="lab-step-content">
+                            <h4 class="lab-step-title">Generate DHCP Traffic</h4>
+                            <p class="lab-step-description">Manually trigger DHCP communication by renewing your IP address using the terminal.</p>
+                        </div>
+                    </div>
+
+                    <div class="lab-step">
+                        <div class="lab-step-number">5</div>
+                        <div class="lab-step-content">
+                            <h4 class="lab-step-title">Apply DHCP Filter</h4>
+                            <p class="lab-step-description">Use the filter to isolate DHCP packets and observe the DORA process clearly.</p>
+                        </div>
+                    </div>
+
+                    <div class="lab-step">
+                        <div class="lab-step-number">6</div>
+                        <div class="lab-step-content">
+                            <h4 class="lab-step-title">Analyze DORA Stages</h4>
+                            <p class="lab-step-description">Examine each DHCP packet and identify Discover, Offer, Request, and Acknowledge stages. Note source/destination addresses.</p>
+                        </div>
+                    </div>
+
+                    <div class="lab-step">
+                        <div class="lab-step-number">7</div>
+                        <div class="lab-step-content">
+                            <h4 class="lab-step-title">Generate Kerberos Traffic</h4>
+                            <p class="lab-step-description">Trigger authentication by logging in or accessing a domain resource. Kerberos packets will appear in capture.</p>
+                        </div>
+                    </div>
+
+                    <div class="lab-step">
+                        <div class="lab-step-number">8</div>
+                        <div class="lab-step-content">
+                            <h4 class="lab-step-title">Apply Kerberos Filter</h4>
+                            <p class="lab-step-description">Filter to show only Kerberos traffic. This reveals authentication exchanges clearly.</p>
+                        </div>
+                    </div>
+
+                    <div class="lab-step">
+                        <div class="lab-step-number">9</div>
+                        <div class="lab-step-content">
+                            <h4 class="lab-step-title">Analyze Authentication Flow</h4>
+                            <p class="lab-step-description">Study Kerberos packets to understand TGT issuance, service ticket requests, and authentication flow.</p>
+                        </div>
+                    </div>
+
+                    <div class="lab-step">
+                        <div class="lab-step-number">10</div>
+                        <div class="lab-step-content">
+                            <h4 class="lab-step-title">Document Findings</h4>
+                            <p class="lab-step-description">Record observations about protocol behavior, packet structure, and enterprise communication patterns.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <h3 style="font-family: 'Sora', sans-serif; font-size: 20px; margin: 32px 0 16px 0; color: var(--text-primary);">Common Lab Commands</h3>
+
+                <div class="terminal">
+                    <div class="terminal-content">
+                        <div class="terminal-line">
+                            <span class="terminal-prompt">$</span>
+                            <span class="terminal-input">ipconfig /release</span>
+                        </div>
+                        <div class="terminal-output">Releases current IP address assignment</div>
+                        <div style="margin-top: 12px;"></div>
+
+                        <div class="terminal-line">
+                            <span class="terminal-prompt">$</span>
+                            <span class="terminal-input">ipconfig /renew</span>
+                        </div>
+                        <div class="terminal-output">Requests new IP from DHCP server - generates DISCOVER packet</div>
+                        <div style="margin-top: 12px;"></div>
+
+                        <div class="terminal-line">
+                            <span class="terminal-prompt">Filter:</span>
+                            <span class="terminal-input">dhcp</span>
+                        </div>
+                        <div class="terminal-output">Shows only DHCP protocol traffic</div>
+                        <div style="margin-top: 12px;"></div>
+
+                        <div class="terminal-line">
+                            <span class="terminal-prompt">Filter:</span>
+                            <span class="terminal-input">kerberos</span>
+                        </div>
+                        <div class="terminal-output">Shows only Kerberos authentication traffic</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Assessment -->
+            <section class="content-section" id="assessment">
+                <div class="section-number">Module 09</div>
+                <h2 class="section-title">Knowledge Assessment</h2>
+                <p class="section-subtitle">Test your understanding of DHCP and Kerberos concepts.</p>
+
+                <div class="assessment-grid">
+                    <div class="assessment-item">
+                        <p class="assessment-question">What does DHCP automate?</p>
+                        <button class="reveal-answer-btn" onclick="toggleAnswer(event)">Reveal Answer</button>
+                        <div class="assessment-answer">
+                            DHCP automatically assigns network configuration to devices, including IP address, subnet mask, gateway, and DNS information. This eliminates manual configuration for thousands of enterprise devices.
+                        </div>
+                    </div>
+
+                    <div class="assessment-item">
+                        <p class="assessment-question">What are the four DORA stages?</p>
+                        <button class="reveal-answer-btn" onclick="toggleAnswer(event)">Reveal Answer</button>
+                        <div class="assessment-answer">
+                            DORA stands for: Discover (client broadcasts request), Offer (server offers IP), Request (client requests usage), Acknowledge (server confirms assignment).
+                        </div>
+                    </div>
+
+                    <div class="assessment-item">
+                        <p class="assessment-question">What is a TGT in Kerberos?</p>
+                        <button class="reveal-answer-btn" onclick="toggleAnswer(event)">Reveal Answer</button>
+                        <div class="assessment-answer">
+                            A Ticket Granting Ticket (TGT) is a temporary trusted credential issued after authentication. It allows users to request service tickets without repeatedly entering passwords.
+                        </div>
+                    </div>
+
+                    <div class="assessment-item">
+                        <p class="assessment-question">Why does Kerberos use tickets instead of passwords?</p>
+                        <button class="reveal-answer-btn" onclick="toggleAnswer(event)">Reveal Answer</button>
+                        <div class="assessment-answer">
+                            Tickets reduce password exposure across the network. Users authenticate once with a password, then use tickets for service access, dramatically improving enterprise security.
+                        </div>
+                    </div>
+
+                    <div class="assessment-item">
+                        <p class="assessment-question">What is Wireshark used for?</p>
+                        <button class="reveal-answer-btn" onclick="toggleAnswer(event)">Reveal Answer</button>
+                        <div class="assessment-answer">
+                            Wireshark is a packet capture and analysis tool. It allows security professionals to inspect real network communication, analyze protocols, troubleshoot issues, and investigate traffic patterns.
+                        </div>
+                    </div>
+
+                    <div class="assessment-item">
+                        <p class="assessment-question">Which filter shows only DHCP traffic in Wireshark?</p>
+                        <button class="reveal-answer-btn" onclick="toggleAnswer(event)">Reveal Answer</button>
+                        <div class="assessment-answer">
+                            Type "dhcp" in the filter bar. This isolates DHCP packets from all other network traffic, making DORA analysis clear and focused.
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Troubleshooting -->
+            <section class="content-section" id="troubleshooting">
+                <div class="section-number">Module 10</div>
+                <h2 class="section-title">Troubleshooting Guide</h2>
+                <p class="section-subtitle">Common issues and solutions for DHCP and Kerberos analysis.</p>
+
+                <div class="troubleshooting-grid">
+                    <div class="troubleshooting-card">
+                        <div class="troubleshooting-icon">⚠️</div>
+                        <h4 class="troubleshooting-title">No DHCP Packets Visible</h4>
+                        <div class="troubleshooting-content">
+                            <p><strong>Causes:</strong></p>
+                            <ul style="margin-left: 16px; margin-top: 8px;">
+                                <li>Wrong interface selected</li>
+                                <li>No traffic generated</li>
+                                <li>Filters blocking packets</li>
+                            </ul>
+                            <p style="margin-top: 12px;"><strong>Fix:</strong> Select correct adapter, run ipconfig /renew, clear filters</p>
+                        </div>
+                    </div>
+
+                    <div class="troubleshooting-card">
+                        <div class="troubleshooting-icon">🔒</div>
+                        <h4 class="troubleshooting-title">No Kerberos Traffic</h4>
+                        <div class="troubleshooting-content">
+                            <p><strong>Causes:</strong></p>
+                            <ul style="margin-left: 16px; margin-top: 8px;">
+                                <li>Not on domain network</li>
+                                <li>No authentication triggered</li>
+                                <li>System not domain-joined</li>
+                            </ul>
+                            <p style="margin-top: 12px;"><strong>Fix:</strong> Join domain, log in, access domain resource</p>
+                        </div>
+                    </div>
+
+                    <div class="troubleshooting-card">
+                        <div class="troubleshooting-icon">📊</div>
+                        <h4 class="troubleshooting-title">Empty Packet Capture</h4>
+                        <div class="troubleshooting-content">
+                            <p><strong>Causes:</strong></p>
+                            <ul style="margin-left: 16px; margin-top: 8px;">
+                                <li>Interface not active</li>
+                                <li>Network disconnected</li>
+                                <li>Capture not started</li>
+                            </ul>
+                            <p style="margin-top: 12px;"><strong>Fix:</strong> Verify connection, restart capture, change interface</p>
+                        </div>
+                    </div>
+
+                    <div class="troubleshooting-card">
+                        <div class="troubleshooting-icon">🔍</div>
+                        <h4 class="troubleshooting-title">Filter Not Working</h4>
+                        <div class="troubleshooting-content">
+                            <p><strong>Causes:</strong></p>
+                            <ul style="margin-left: 16px; margin-top: 8px;">
+                                <li>Syntax error in filter</li>
+                                <li>Wrong protocol name</li>
+                                <li>Packet capture incomplete</li>
+                            </ul>
+                            <p style="margin-top: 12px;"><strong>Fix:</strong> Clear filter, use lowercase, verify syntax</p>
+                        </div>
+                    </div>
+
+                    <div class="troubleshooting-card">
+                        <div class="troubleshooting-icon">🌐</div>
+                        <h4 class="troubleshooting-title">No Network Connection</h4>
+                        <div class="troubleshooting-content">
+                            <p><strong>Causes:</strong></p>
+                            <ul style="margin-left: 16px; margin-top: 8px;">
+                                <li>DHCP server unreachable</li>
+                                <li>Network cable disconnected</li>
+                                <li>Interface disabled</li>
+                            </ul>
+                            <p style="margin-top: 12px;"><strong>Fix:</strong> Check connection, enable adapter, restart DHCP</p>
+                        </div>
+                    </div>
+
+                    <div class="troubleshooting-card">
+                        <div class="troubleshooting-icon">⏱️</div>
+                        <h4 class="troubleshooting-title">Slow Traffic Capture</h4>
+                        <div class="troubleshooting-content">
+                            <p><strong>Causes:</strong></p>
+                            <ul style="margin-left: 16px; margin-top: 8px;">
+                                <li>Heavy network traffic</li>
+                                <li>Low system resources</li>
+                                <li>Large packet buffer</li>
+                            </ul>
+                            <p style="margin-top: 12px;"><strong>Fix:</strong> Apply filters, restart capture, close other programs</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Recap -->
+            <section class="content-section" id="recap">
+                <div class="section-number">Module 11</div>
+                <h2 class="section-title">Day 7 Recap & Key Learnings</h2>
+                <p class="section-subtitle">Summary of enterprise networking and authentication concepts covered today.</p>
+
+                <div class="recap-box">
+                    <h3 class="recap-title">Enterprise Networking & Authentication Summary</h3>
+
+                    <div class="recap-flow">
+                        <div class="recap-item">
+                            <div style="font-size: 32px; margin-bottom: 8px;">🔄</div>
+                            <div class="recap-label">DHCP</div>
+                            <div class="recap-description">Automatic IP Assignment</div>
+                        </div>
+
+                        <div style="font-size: 24px; color: var(--accent-primary);">→</div>
+
+                        <div class="recap-item">
+                            <div style="font-size: 32px; margin-bottom: 8px;">🔐</div>
+                            <div class="recap-label">Kerberos</div>
+                            <div class="recap-description">Secure Authentication</div>
+                        </div>
+
+                        <div style="font-size: 24px; color: var(--accent-primary);">→</div>
+
+                        <div class="recap-item">
+                            <div style="font-size: 32px; margin-bottom: 8px;">🔍</div>
+                            <div class="recap-label">Wireshark</div>
+                            <div class="recap-description">Traffic Analysis</div>
+                        </div>
+                    </div>
+                </div>
+
+                <h3 style="font-family: 'Sora', sans-serif; font-size: 20px; margin: 32px 0 16px 0; color: var(--text-primary);">Key Concepts Mastered</h3>
+
+                <div class="cards-grid">
+                    <div class="card">
+                        <div class="card-content">
+                            <div class="card-icon">✅</div>
+                            <h3 class="card-title">DHCP Fundamentals</h3>
+                            <p class="card-description">Understand automatic network configuration in enterprise environments.</p>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-content">
+                            <div class="card-icon">✅</div>
+                            <h3 class="card-title">DORA Process</h3>
+                            <p class="card-description">Master the four-stage DHCP protocol for IP assignment.</p>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-content">
+                            <div class="card-icon">✅</div>
+                            <h3 class="card-title">Kerberos Authentication</h3>
+                            <p class="card-description">Learn ticket-based security and enterprise authentication.</p>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-content">
+                            <div class="card-icon">✅</div>
+                            <h3 class="card-title">Packet Analysis</h3>
+                            <p class="card-description">Analyze protocols using Wireshark and packet inspection.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <h3 style="font-family: 'Sora', sans-serif; font-size: 20px; margin: 32px 0 16px 0; color: var(--text-primary);">Practical Skills Acquired</h3>
+
+                <ul style="font-size: 14px; line-height: 2; color: var(--text-secondary); list-style-position: inside;">
+                    <li>✓ Capture and analyze network traffic with Wireshark</li>
+                    <li>✓ Identify DHCP packets and DORA stages in real networks</li>
+                    <li>✓ Understand Kerberos authentication flow and ticket usage</li>
+                    <li>✓ Apply protocol filters for focused packet analysis</li>
+                    <li>✓ Troubleshoot network connectivity issues</li>
+                    <li>✓ Document and analyze enterprise communication patterns</li>
+                </ul>
+
+                <div style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(6, 182, 212, 0.1)); border: 2px solid var(--accent-primary); border-radius: 12px; padding: 32px; margin-top: 32px; text-align: center;">
+                    <h3 style="font-family: 'Space Grotesk', 'Sora', sans-serif; color: var(--text-primary); margin-bottom: 12px;">🎓 You've Completed Day 7!</h3>
+                    <p style="color: var(--text-secondary); font-size: 15px; line-height: 1.6;">You now understand how enterprise systems automatically configure networking, authenticate users securely, and communicate across networks. These fundamental concepts are essential for cybersecurity professionals.</p>
+                </div>
+            </section>
+
+            <!-- Footer Spacing -->
+            <div style="height: 60px;"></div>
+        </main>
+    </div>
+
+    <script>
+        // Smooth scrolling and nav activation
+        const navItems = document.querySelectorAll('.nav-item');
+        const sections = document.querySelectorAll('.content-section, .hero-section');
+        const progressFill = document.getElementById('progressFill');
+        const mainContent = document.getElementById('mainContent');
+
+        // Initialize
+        updateProgress();
+
+        // Navigation click handling
+        navItems.forEach(item => {
+            item.addEventListener('click', (e) => {
+                e.preventDefault();
+                
+                navItems.forEach(nav => nav.classList.remove('active'));
+                item.classList.add('active');
+
+                const sectionId = item.getAttribute('href').substring(1);
+                const section = document.getElementById(sectionId);
+                
+                if (section) {
+                    section.scrollIntoView({ behavior: 'smooth' });
+                }
+            });
+        });
+
+        // Update nav highlight on scroll
+        mainContent.addEventListener('scroll', () => {
+            updateProgress();
+            
+            let current = '';
+            sections.forEach(section => {
+                const sectionTop = section.offsetTop - 200;
+                if (mainContent.scrollTop >= sectionTop) {
+                    current = section.getAttribute('id');
+                }
+            });
+
+            navItems.forEach(item => item.classList.remove('active'));
+            if (current) {
+                const activeNav = document.querySelector(`[data-section="${current}"]`);
+                if (activeNav) activeNav.classList.add('active');
+            }
+        });
+
+        function updateProgress() {
+            const scrollTop = mainContent.scrollTop;
+            const docHeight = mainContent.scrollHeight - mainContent.clientHeight;
+            const scrolled = (scrollTop / docHeight) * 100;
+            progressFill.style.width = Math.min(scrolled, 100) + '%';
+        }
+
+        // Quiz functionality
+        function toggleAnswer(event) {
+            const btn = event.target;
+            const item = btn.closest('.assessment-item');
+            const answer = item.querySelector('.assessment-answer');
+            
+            answer.classList.toggle('show');
+            btn.textContent = answer.classList.contains('show') ? 'Hide Answer' : 'Reveal Answer';
+        }
+
+        // Accordion functionality
+        document.querySelectorAll('.accordion-header').forEach(header => {
+            header.addEventListener('click', () => {
+                const item = header.closest('.accordion-item');
+                const allItems = document.querySelectorAll('.accordion-item');
+                
+                allItems.forEach(i => {
+                    if (i !== item) {
+                        i.classList.remove('active');
+                    }
+                });
+                
+                item.classList.toggle('active');
+            });
+        });
+
+        // Add intersection observer for section animations
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: '0px 0px -100px 0px'
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.style.opacity = '1';
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('.content-section').forEach(section => {
+            observer.observe(section);
+        });
+
+        // Mobile menu (if needed)
+        const sidebar = document.getElementById('sidebar');
+        if (window.innerWidth < 768) {
+            navItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    // Auto-close sidebar on mobile after click
+                    if (sidebar.classList.contains('open')) {
+                        sidebar.classList.remove('open');
+                    }
+                });
+            });
+        }
+    </script>
+</body>
+</html>
